@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { api, ApiError, backendReady, loadToken, setToken } from './backend';
 
-export type User = { id: number; username: string; email: string };
+export type User = { id: number; username: string; email: string; is_admin?: boolean };
 
 type AuthState = {
   user: User | null;

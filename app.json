@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ache seu Filme",
+    "name": "Achei seu Filme",
     "slug": "ache-seu-filme",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "Ache seu Filme",
+      "name": "Achei seu Filme",
       "shortName": "Ache seu Filme",
       "themeColor": "#0e0f13",
       "backgroundColor": "#0e0f13",

@@ -6,7 +6,7 @@ import { Button, Field, Segmented } from '../components/ui';
 import { useNav } from '../nav';
 import { colors, shadow } from '../theme';
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ askedLogin }: { askedLogin?: boolean }) {
   const nav = useNav();
   const { user, signIn, signUp, signOut } = useAuth();
   const [mode, setMode] = useState<'login' | 'signup'>('signup');
@@ -52,9 +52,18 @@ export default function ProfileScreen() {
         </View>
       ) : (
         <View style={{ gap: 12 }}>
-          <Text style={styles.muted}>
-            Com uma conta você comenta filmes e séries e cria listas particulares ou públicas.
-          </Text>
+          {askedLogin ? (
+            <View style={styles.notice}>
+              <Text style={styles.noticeTitle}>Entre para continuar</Text>
+              <Text style={styles.muted}>
+                Para abrir filmes, buscar, comentar e montar listas, entre na sua conta ou crie uma. É grátis.
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.muted}>
+              Com uma conta você abre filmes e séries, comenta e cria listas particulares ou públicas.
+            </Text>
+          )}
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -103,7 +112,15 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      <Button title="Configurar chaves de filmes" kind="secondary" onPress={() => nav.push({ name: 'settings' })} style={{ marginTop: 40 }} />
+      {!!user?.is_admin && (
+        <Button
+          title="Configurações do app"
+          icon="settings"
+          kind="secondary"
+          onPress={() => nav.push({ name: 'settings' })}
+          style={{ marginTop: 40 }}
+        />
+      )}
       <Text style={styles.footer}>
         Este app usa a API da TMDB, mas não é endossado nem certificado pela TMDB. Dados de onde assistir fornecidos pela
         JustWatch.
@@ -138,4 +155,6 @@ const styles = StyleSheet.create({
   avatarText: { color: '#fff', fontSize: 24, fontWeight: '700' },
   name: { color: colors.text, fontSize: 20, fontWeight: '700' },
   footer: { color: colors.muted, fontSize: 12, marginTop: 24, lineHeight: 17 },
+  notice: { backgroundColor: colors.soft, borderRadius: 18, padding: 14, gap: 4 },
+  noticeTitle: { color: colors.navy, fontSize: 16, fontWeight: '700' },
 });

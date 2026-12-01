@@ -57,7 +57,7 @@ class HttpError extends Error {
 function cors() {
   return {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
   };
@@ -131,7 +131,24 @@ async function requireUser(request, env) {
   return u;
 }
 
-const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email });
+// Administradores: ids na configuração "admin_user_ids" (ex.: "1" ou "1,7").
+async function isAdmin(env, u) {
+  if (!u) return false;
+  const ids = (await setting(env, 'admin_user_ids')).split(',').map((x) => x.trim());
+  return ids.includes(String(u.id));
+}
+
+async function publicUser(env, u) {
+  return { id: u.id, username: u.username, email: u.email, is_admin: await isAdmin(env, u) };
+}
+
+async function requireAdmin(request, env) {
+  const u = await requireUser(request, env);
+  if (!(await isAdmin(env, u))) throw new HttpError(403, 'Só o administrador pode fazer isso.');
+  return u;
+}
+
+const maskKey = (k) => (k ? `••••${k.slice(-4)}` : '');
 
 // ---------- Validação ----------
 
@@ -273,7 +290,7 @@ async function route(request, env, rawPath) {
     const r = await env.DB.prepare('INSERT INTO users (email, username, pass_hash, pass_salt) VALUES (?, ?, ?, ?)')
       .bind(email, username, hash, salt)
       .run();
-    const user = { id: r.meta.last_row_id, username, email };
+    const user = await publicUser(env, { id: r.meta.last_row_id, username, email });
     return json({ token: await createSession(env, user.id), user });
   }
 
@@ -286,7 +303,7 @@ async function route(request, env, rawPath) {
     if (!u || !safeEqual(await hashPassword(password, u.pass_salt), u.pass_hash)) {
       throw new HttpError(401, 'E-mail, usuário ou senha incorretos.');
     }
-    return json({ token: await createSession(env, u.id), user: publicUser(u) });
+    return json({ token: await createSession(env, u.id), user: await publicUser(env, u) });
   }
 
   if (m === 'POST' && path === '/auth/logout') {
@@ -299,7 +316,26 @@ async function route(request, env, rawPath) {
 
   if (m === 'GET' && path === '/me') {
     const u = await requireUser(request, env);
-    return json({ user: publicUser(u) });
+    return json({ user: await publicUser(env, u) });
+  }
+
+  // Configurações (só administrador): chaves da TMDB e da OMDb
+  if (path === '/admin/settings') {
+    await requireAdmin(request, env);
+    if (m === 'PUT') {
+      const b = await body(request);
+      for (const [field, key] of [['tmdb', 'tmdb_api_key'], ['omdb', 'omdb_api_key']]) {
+        const v = typeof b[field] === 'string' ? b[field].trim() : '';
+        if (v) {
+          if (v.length > 500) throw new HttpError(400, 'Chave longa demais.');
+          await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(key, v).run();
+        }
+      }
+    } else if (m !== 'GET') throw new HttpError(405, 'Método não permitido.');
+    return json({
+      tmdb: maskKey(env.TMDB_API_KEY || (await setting(env, 'tmdb_api_key'))),
+      omdb: maskKey(env.OMDB_API_KEY || (await setting(env, 'omdb_api_key'))),
+    });
   }
 
   // Comentários

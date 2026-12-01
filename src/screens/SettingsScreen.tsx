@@ -1,93 +1,107 @@
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { getKeys, saveKeys } from '../keys';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '../auth';
+import { api } from '../backend';
+import { Button, Field } from '../components/ui';
 import { colors, shadow } from '../theme';
 
 type Props = { onDone: () => void; canGoBack: boolean };
+type Saved = { tmdb: string; omdb: string };
 
+// Só o administrador chega aqui. As chaves ficam guardadas no servidor,
+// nunca no aparelho de quem usa o app.
 export default function SettingsScreen({ onDone, canGoBack }: Props) {
-  const [tmdb, setTmdb] = useState(getKeys().tmdb);
-  const [omdb, setOmdb] = useState(getKeys().omdb);
+  const { user } = useAuth();
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [tmdb, setTmdb] = useState('');
+  const [omdb, setOmdb] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.is_admin) return;
+    api<Saved>('/admin/settings')
+      .then(setSaved)
+      .catch((e) => setError((e as Error).message));
+  }, [user?.is_admin]);
+
+  if (!user?.is_admin) {
+    return (
+      <View style={[styles.container, styles.center]}>
+        <Text style={styles.text}>Só o administrador pode ver as configurações.</Text>
+        <Button title="Voltar" onPress={onDone} />
+      </View>
+    );
+  }
 
   const save = async () => {
-    await saveKeys({ tmdb, omdb });
-    onDone();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const r = await api<Saved>('/admin/settings', { method: 'PUT', body: { tmdb, omdb } });
+      setSaved(r);
+      setTmdb('');
+      setOmdb('');
+      setNotice('Chaves salvas.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Configurar chaves</Text>
+      <Text style={styles.title}>Configurações do app</Text>
       <Text style={styles.text}>
-        O app busca os filmes na TMDB (catálogo, elenco, trailers e onde assistir) e a nota do IMDb na OMDb. As
-        duas chaves são gratuitas.
+        Só você, como administrador, vê esta tela. O app busca os filmes na TMDB (catálogo, elenco, trailers e onde
+        assistir) e a nota do IMDb na OMDb. Deixe o campo vazio para manter a chave atual.
       </Text>
 
-      <Text style={styles.label}>Chave da TMDB (obrigatória)</Text>
-      <TextInput
-        value={tmdb}
-        onChangeText={setTmdb}
-        placeholder="API Key ou API Read Access Token"
-        placeholderTextColor={colors.muted}
-        style={styles.input}
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-      <Pressable onPress={() => Linking.openURL('https://www.themoviedb.org/settings/api')}>
-        <Text style={styles.link}>Pegar a chave em themoviedb.org/settings/api</Text>
-      </Pressable>
+      {!saved && !error && <ActivityIndicator color={colors.navy} style={{ marginTop: 24 }} />}
 
-      <Text style={styles.label}>Chave da OMDb (para a nota do IMDb)</Text>
-      <TextInput
-        value={omdb}
-        onChangeText={setOmdb}
-        placeholder="ex.: a1b2c3d4"
-        placeholderTextColor={colors.muted}
-        style={styles.input}
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-      <Pressable onPress={() => Linking.openURL('https://www.omdbapi.com/apikey.aspx')}>
-        <Text style={styles.link}>Pegar a chave em omdbapi.com/apikey.aspx</Text>
-      </Pressable>
-
-      <View style={styles.row}>
-        <Pressable onPress={save} style={[styles.button, !tmdb.trim() && { opacity: 0.5 }]} disabled={!tmdb.trim()}>
-          <Text style={styles.buttonText}>Salvar</Text>
+      <View style={styles.card}>
+        <Text style={styles.label}>Chave da TMDB</Text>
+        <Text style={styles.current}>Atual: {saved?.tmdb || 'nenhuma'}</Text>
+        <Field value={tmdb} onChangeText={setTmdb} placeholder="Nova chave (opcional)" autoCapitalize="none" autoCorrect={false} />
+        <Pressable onPress={() => Linking.openURL('https://www.themoviedb.org/settings/api')}>
+          <Text style={styles.link}>Pegar a chave em themoviedb.org/settings/api</Text>
         </Pressable>
-        {canGoBack && (
-          <Pressable onPress={onDone} style={[styles.button, styles.secondary]}>
-            <Text style={[styles.buttonText, { color: colors.text }]}>Cancelar</Text>
-          </Pressable>
-        )}
       </View>
 
-      <Text style={styles.footer}>
-        Este app usa a API da TMDB, mas não é endossado nem certificado pela TMDB. Dados de onde assistir fornecidos
-        pela JustWatch.
-      </Text>
+      <View style={styles.card}>
+        <Text style={styles.label}>Chave da OMDb (nota do IMDb)</Text>
+        <Text style={styles.current}>Atual: {saved?.omdb || 'nenhuma'}</Text>
+        <Field value={omdb} onChangeText={setOmdb} placeholder="Nova chave (opcional)" autoCapitalize="none" autoCorrect={false} />
+        <Pressable onPress={() => Linking.openURL('https://www.omdbapi.com/apikey.aspx')}>
+          <Text style={styles.link}>Pegar a chave em omdbapi.com/apikey.aspx</Text>
+        </Pressable>
+      </View>
+
+      {!!error && <Text style={styles.error}>{error}</Text>}
+      {!!notice && <Text style={styles.notice}>{notice}</Text>}
+
+      <View style={styles.row}>
+        <Button title="Salvar" onPress={save} loading={busy} disabled={!tmdb.trim() && !omdb.trim()} />
+        {canGoBack && <Button title="Voltar" kind="secondary" onPress={onDone} />}
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 20, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  title: { color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 8 },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  content: { padding: 20, paddingBottom: 120, maxWidth: 600, width: '100%', alignSelf: 'center', gap: 14 },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700' },
   text: { color: colors.muted, fontSize: 15, lineHeight: 21 },
-  label: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 22, marginBottom: 8 },
-  input: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    ...shadow,
-  },
-  link: { color: colors.navy2, fontWeight: '600', marginTop: 8, fontSize: 13 },
-  row: { flexDirection: 'row', gap: 12, marginTop: 28 },
-  button: { backgroundColor: colors.navy, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 },
-  secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  footer: { color: colors.muted, fontSize: 12, marginTop: 36, lineHeight: 17 },
+  card: { backgroundColor: colors.card, borderRadius: 24, padding: 16, gap: 8, ...shadow },
+  label: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  current: { color: colors.muted, fontSize: 13 },
+  link: { color: colors.navy2, fontWeight: '600', fontSize: 13 },
+  row: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  error: { color: colors.red },
+  notice: { color: colors.green },
 });

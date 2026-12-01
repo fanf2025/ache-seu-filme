@@ -127,7 +127,9 @@ export default function HomeScreen() {
                 <Text style={{ color: '#9db8e8' }}>e onde assistir</Text>
               </Text>
             </View>
-            <RoundButton icon="settings" dark label="Configurações" onPress={() => nav.push({ name: 'settings' })} />
+            {!!user?.is_admin && (
+              <RoundButton icon="settings" dark label="Configurações" onPress={() => nav.push({ name: 'settings' })} />
+            )}
           </View>
 
           <View style={styles.searchRow}>
@@ -136,6 +138,7 @@ export default function HomeScreen() {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
+                editable={!!user}
                 placeholder={type === 'movie' ? 'Buscar qualquer filme…' : 'Buscar qualquer série…'}
                 placeholderTextColor={colors.muted}
                 style={styles.searchInput}
@@ -147,13 +150,20 @@ export default function HomeScreen() {
                   <Feather name="x" size={18} color={colors.muted} />
                 </Pressable>
               )}
+              {!user && (
+                <Pressable
+                  onPress={() => nav.requireLogin()}
+                  style={StyleSheet.absoluteFill}
+                  accessibilityLabel="Entre para buscar"
+                />
+              )}
             </View>
           </View>
 
           <Segmented
             dark
             value={type}
-            onChange={setType}
+            onChange={(t) => nav.requireLogin() && setType(t)}
             options={[
               { value: 'movie', label: 'Filmes' },
               { value: 'tv', label: 'Séries' },
@@ -172,7 +182,7 @@ export default function HomeScreen() {
               style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: -20 }}
               contentContainerStyle={styles.chips}
             >
-              <Pressable onPress={() => setService(null)} style={[styles.chip, !current && styles.chipActive]}>
+              <Pressable onPress={() => nav.requireLogin() && setService(null)} style={[styles.chip, !current && styles.chipActive]}>
                 <Feather name="trending-up" size={16} color={!current ? '#fff' : colors.navy} />
                 <Text style={[styles.chipText, !current && styles.chipTextActive]}>Em alta</Text>
               </Pressable>
@@ -181,7 +191,7 @@ export default function HomeScreen() {
                 return (
                   <Pressable
                     key={s.key}
-                    onPress={() => setService(active ? null : s.key)}
+                    onPress={() => nav.requireLogin() && setService(active ? null : s.key)}
                     style={[styles.chip, active && styles.chipActive]}
                   >
                     {s.logo && <Image source={{ uri: `${IMG}/w92${s.logo}` }} style={styles.chipLogo} />}
@@ -194,7 +204,7 @@ export default function HomeScreen() {
               <View style={{ marginBottom: 6 }}>
                 <Segmented
                   value={sort}
-                  onChange={setSort}
+                  onChange={(v) => nav.requireLogin() && setSort(v)}
                   options={[
                     { value: 'popular', label: 'Mais vistos' },
                     { value: 'new', label: 'Lançamentos' },
@@ -208,7 +218,7 @@ export default function HomeScreen() {
         {!!error && (
           <View style={styles.errorBox}>
             <Text style={styles.error}>{error}</Text>
-            <Button title="Configurar chaves" onPress={() => nav.push({ name: 'settings' })} />
+            {!!user?.is_admin && <Button title="Configurações do app" onPress={() => nav.push({ name: 'settings' })} />}
           </View>
         )}
       </View>

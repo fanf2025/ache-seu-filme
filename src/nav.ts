@@ -13,6 +13,10 @@ export type Nav = {
   push: (r: Route) => void;
   pop: () => void;
   goTab: (t: Tab) => void;
+  /** Volta para a tela inicial (logo do topo). */
+  home: () => void;
+  /** true se a pessoa está logada; se não, leva para a tela de login. */
+  requireLogin: () => boolean;
 };
 
 export const NavContext = createContext<Nav | null>(null);
