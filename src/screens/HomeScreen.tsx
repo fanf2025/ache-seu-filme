@@ -149,7 +149,12 @@ export default function HomeScreen() {
         {!debounced && (
           <>
             <Text style={styles.label}>O que está passando no streaming</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0, flexShrink: 0 }}
+              contentContainerStyle={styles.chips}
+            >
               <Pressable onPress={() => setService(null)} style={[styles.chip, !current && styles.chipActive]}>
                 <Text style={[styles.chipText, !current && styles.chipTextActive]}>Em alta</Text>
               </Pressable>
