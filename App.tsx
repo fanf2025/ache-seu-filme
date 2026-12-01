@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,10 +15,10 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { colors } from './src/theme';
 
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: 'home', label: 'Início', icon: '⌂' },
-  { key: 'lists', label: 'Listas', icon: '☰' },
-  { key: 'profile', label: 'Conta', icon: '◉' },
+const TABS: { key: Tab; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { key: 'home', label: 'Início', icon: 'home' },
+  { key: 'lists', label: 'Listas', icon: 'bookmark' },
+  { key: 'profile', label: 'Conta', icon: 'user' },
 ];
 
 // Link compartilhado de lista: ...#lista-12
@@ -104,11 +105,11 @@ function Main() {
   return (
     <NavContext.Provider value={nav}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'left', 'right']}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <View style={{ flex: 1 }}>
           {!ready ? (
             <View style={styles.center}>
-              <ActivityIndicator color={colors.accent} />
+              <ActivityIndicator color={colors.navy} />
             </View>
           ) : (
             <>
@@ -136,14 +137,20 @@ function Main() {
             </>
           )}
         </View>
-        <SafeAreaView edges={['bottom']} style={styles.tabBar}>
-          <View style={styles.tabRow}>
+        <SafeAreaView edges={['bottom']} style={styles.tabWrap} pointerEvents="box-none">
+          <View style={styles.tabBar}>
             {TABS.map((t) => {
               const active = t.key === tab;
               return (
-                <Pressable key={t.key} onPress={() => onTab(t.key)} style={styles.tab} accessibilityRole="tab">
-                  <Text style={[styles.tabIcon, active && styles.tabActive]}>{t.icon}</Text>
-                  <Text style={[styles.tabLabel, active && styles.tabActive]}>{t.label}</Text>
+                <Pressable
+                  key={t.key}
+                  onPress={() => onTab(t.key)}
+                  style={[styles.tab, active && styles.tabActive]}
+                  accessibilityRole="tab"
+                  accessibilityLabel={t.label}
+                >
+                  <Feather name={t.icon} size={20} color={active ? '#fff' : colors.muted} />
+                  {active && <Text style={styles.tabLabel}>{t.label}</Text>}
                 </Pressable>
               );
             })}
@@ -157,10 +164,30 @@ function Main() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
-  tabBar: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
-  tabRow: { flexDirection: 'row', maxWidth: 600, width: '100%', alignSelf: 'center' },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 52 },
-  tabIcon: { color: colors.muted, fontSize: 20 },
-  tabLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
-  tabActive: { color: colors.accent },
+  tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  tabBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    backgroundColor: '#fff',
+    borderRadius: 999,
+    padding: 6,
+    marginBottom: 14,
+    width: 300,
+    maxWidth: '90%',
+    boxShadow: '0px 12px 32px rgba(15, 31, 61, 0.16)',
+  },
+  tab: {
+    height: 48,
+    minWidth: 48,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 14,
+  },
+  tabActive: { backgroundColor: colors.navy, paddingHorizontal: 20 },
+  tabLabel: { color: '#fff', fontWeight: '700', fontSize: 14 },
 });

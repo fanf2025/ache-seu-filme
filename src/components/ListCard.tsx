@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IMG } from '../api';
 import { List } from '../social';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 import { Badge } from './ui';
 
 export default function ListCard({ list, onPress, showOwner }: { list: List; onPress: () => void; showOwner?: boolean }) {
@@ -36,10 +36,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     backgroundColor: colors.card,
-    borderRadius: 14,
+    borderRadius: 24,
     padding: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...shadow,
   },
   covers: { width: 104, height: 72 },
   cover: {
@@ -51,6 +50,6 @@ const styles = StyleSheet.create({
     borderColor: colors.bg,
   },
   empty: { backgroundColor: colors.cardAlt },
-  name: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   meta: { color: colors.muted, fontSize: 13 },
 });

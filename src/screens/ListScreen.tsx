@@ -5,7 +5,7 @@ import MovieCard from '../components/MovieCard';
 import { Badge, Button, Field, Toggle } from '../components/ui';
 import { useNav } from '../nav';
 import { deleteList, getList, List, ListItem, removeFromList, updateList } from '../social';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 import { useGrid } from './HomeScreen';
 
 export default function ListScreen({ id }: { id: number }) {
@@ -98,13 +98,13 @@ export default function ListScreen({ id }: { id: number }) {
   if (!list) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color={colors.accent} size="large" />
+        <ActivityIndicator color={colors.navy} size="large" />
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ alignItems: 'center', paddingBottom: 48 }}>
+    <ScrollView style={styles.container} contentContainerStyle={{ alignItems: 'center', paddingBottom: 120 }}>
       <View style={{ width: contentWidth, padding: 16 }}>
         <Pressable onPress={nav.pop} hitSlop={10} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
           <Text style={styles.back}>‹ Voltar</Text>
@@ -201,11 +201,11 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
   back: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  title: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' },
   meta: { color: colors.muted, fontSize: 14 },
   actions: { flexDirection: 'row', gap: 8, marginVertical: 14, flexWrap: 'wrap' },
-  notice: { color: '#3fb27f', marginBottom: 8 },
+  notice: { color: colors.green, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 16, rowGap: 18 },
   remove: { color: colors.red, fontSize: 12, fontWeight: '700', marginTop: 4 },
   text: { color: colors.text, fontSize: 15 },

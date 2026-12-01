@@ -1,3 +1,5 @@
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +16,7 @@ import {
 import { details, IMG, ImdbInfo, imdbInfo, MediaType, MovieDetails, pickTrailer, Provider, year } from '../api';
 import { useAuth } from '../auth';
 import { backendReady } from '../backend';
-import { Badge, Button, Field, Toggle } from '../components/ui';
+import { Badge, Button, Card, CtaButton, Field, RoundButton, Toggle } from '../components/ui';
 import { useNav } from '../nav';
 import {
   addComment,
@@ -29,16 +31,16 @@ import {
   removeFromList,
   timeAgo,
 } from '../social';
-import { colors } from '../theme';
+import { colors, radius, shadow } from '../theme';
 
 type Props = { type: MediaType; id: number };
 
-const GROUPS: { key: 'flatrate' | 'free' | 'ads' | 'rent' | 'buy'; label: string }[] = [
-  { key: 'flatrate', label: 'Incluso na assinatura' },
-  { key: 'free', label: 'Grátis' },
-  { key: 'ads', label: 'Grátis com anúncios' },
-  { key: 'rent', label: 'Alugar' },
-  { key: 'buy', label: 'Comprar' },
+const GROUPS: { key: 'flatrate' | 'free' | 'ads' | 'rent' | 'buy'; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { key: 'flatrate', label: 'Incluso na assinatura', icon: 'tv' },
+  { key: 'free', label: 'Grátis', icon: 'gift' },
+  { key: 'ads', label: 'Grátis com anúncios', icon: 'radio' },
+  { key: 'rent', label: 'Alugar', icon: 'clock' },
+  { key: 'buy', label: 'Comprar', icon: 'shopping-bag' },
 ];
 
 export default function MovieScreen({ type, id }: Props) {
@@ -76,7 +78,7 @@ export default function MovieScreen({ type, id }: Props) {
   if (!movie) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color={colors.accent} size="large" />
+        <ActivityIndicator color={colors.navy} size="large" />
       </View>
     );
   }
@@ -84,72 +86,82 @@ export default function MovieScreen({ type, id }: Props) {
   const trailer = pickTrailer(movie.videos);
   const where = movie.where;
   const groups = GROUPS.map((g) => ({ ...g, items: where?.[g.key] ?? [] })).filter((g) => g.items.length > 0);
-  const meta = [year(movie.release_date), movie.runtimeText, movie.genres?.map((g) => g.name).join(', ')]
-    .filter(Boolean)
-    .join('  ·  ');
+  const meta = [year(movie.release_date), movie.runtimeText].filter(Boolean).join('  ·  ');
   const openWhere = () => where?.link && Linking.openURL(where.link);
   const onAddToList = () => {
     if (!user) nav.goTab('profile');
     else setListOpen(true);
   };
+  const heroHeight = Math.min(contentWidth * 0.62, 460);
+  const heroImg = movie.backdrop_path ? `${IMG}/w1280${movie.backdrop_path}` : movie.poster_path ? `${IMG}/w780${movie.poster_path}` : null;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ alignItems: 'center', paddingBottom: 48 }}>
+    <ScrollView style={styles.container} contentContainerStyle={{ alignItems: 'center', paddingBottom: 130 }}>
       <View style={{ width: contentWidth }}>
-        <View>
-          {movie.backdrop_path ? (
-            <Image
-              source={{ uri: `${IMG}/w780${movie.backdrop_path}` }}
-              style={{ width: contentWidth, height: contentWidth * 0.56 }}
-            />
+        <View style={{ height: heroHeight }}>
+          {heroImg ? (
+            <Image source={{ uri: heroImg }} style={StyleSheet.absoluteFill} />
           ) : (
-            <View style={{ width: contentWidth, height: 120, backgroundColor: colors.card }} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.navy }]} />
           )}
-          <View style={styles.backdropShade} />
-          <Pressable onPress={nav.pop} style={styles.back} hitSlop={10} accessibilityLabel="Voltar">
-            <Text style={styles.backText}>‹ Voltar</Text>
-          </Pressable>
+          <LinearGradient colors={['rgba(15,31,61,0.35)', 'rgba(15,31,61,0)']} style={[StyleSheet.absoluteFill, { height: 120 }]} />
+          <View style={styles.heroButtons}>
+            <RoundButton icon="chevron-left" onPress={nav.pop} label="Voltar" />
+            {trailer && (
+              <RoundButton
+                icon="play"
+                label="Trailer"
+                onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${trailer.key}`)}
+              />
+            )}
+          </View>
         </View>
 
-        <View style={styles.body}>
+        <View style={styles.sheet0}>
           <View style={styles.titleRow}>
-            {movie.poster_path && <Image source={{ uri: `${IMG}/w342${movie.poster_path}` }} style={styles.poster} />}
             <View style={{ flex: 1 }}>
-              <Text style={styles.kind}>{type === 'movie' ? 'Filme' : 'Série'}</Text>
               <Text style={styles.title}>{movie.title}</Text>
-              {movie.original_title && movie.original_title !== movie.title && (
+              {movie.original_title && movie.original_title !== movie.title ? (
                 <Text style={styles.original}>{movie.original_title}</Text>
-              )}
-              <Text style={styles.meta}>{meta}</Text>
-              {!!movie.creditLine && <Text style={styles.meta}>{movie.creditLine}</Text>}
+              ) : null}
+              <View style={styles.metaRow}>
+                <Feather name="star" size={14} color={colors.navy} />
+                <Text style={styles.metaStrong}>{movie.vote_average ? movie.vote_average.toFixed(1) : '—'}</Text>
+                <Text style={styles.meta}>
+                  {type === 'movie' ? 'Filme' : 'Série'}
+                  {meta ? `  ·  ${meta}` : ''}
+                </Text>
+              </View>
             </View>
+            {backendReady && <RoundButton icon="bookmark" onPress={onAddToList} label="Salvar em uma lista" size={46} />}
           </View>
 
-          {backendReady && (
-            <Button
-              title={user ? '＋ Adicionar a uma lista' : '＋ Entre para salvar em uma lista'}
-              kind="secondary"
-              onPress={onAddToList}
-              style={{ marginTop: 16 }}
-            />
+          {!!movie.genres?.length && (
+            <View style={styles.genres}>
+              {movie.genres.slice(0, 4).map((g) => (
+                <View key={g.id} style={styles.genre}>
+                  <Text style={styles.genreText}>{g.name}</Text>
+                </View>
+              ))}
+            </View>
           )}
+          {!!movie.creditLine && <Text style={styles.credit}>{movie.creditLine}</Text>}
 
           <View style={styles.ratings}>
             <Pressable
-              style={[styles.rating, styles.imdb]}
+              style={[styles.rating, styles.ratingImdb]}
               onPress={() => movie.imdb_id && Linking.openURL(`https://www.imdb.com/title/${movie.imdb_id}/`)}
             >
               <Text style={styles.imdbLogo}>IMDb</Text>
-              <Text style={styles.ratingValue}>{imdb?.rating ? `${imdb.rating}/10` : '—'}</Text>
-              {imdb?.votes ? (
-                <Text style={styles.ratingSub}>{imdb.votes} votos</Text>
-              ) : (
-                <Text style={styles.ratingSub}>abrir no IMDb</Text>
-              )}
+              <Text style={[styles.ratingValue, { color: '#fff' }]}>{imdb?.rating ? imdb.rating : '—'}</Text>
+              <Text style={[styles.ratingSub, { color: 'rgba(255,255,255,0.7)' }]}>
+                {imdb?.votes ? `${imdb.votes} votos` : 'abrir no IMDb'}
+              </Text>
             </Pressable>
             <View style={styles.rating}>
               <Text style={styles.ratingLabel}>TMDB</Text>
-              <Text style={styles.ratingValue}>{movie.vote_average ? movie.vote_average.toFixed(1) : '—'}/10</Text>
+              <Text style={styles.ratingValue}>{movie.vote_average ? movie.vote_average.toFixed(1) : '—'}</Text>
+              <Text style={styles.ratingSub}>de 10</Text>
             </View>
             {imdb?.rottenTomatoes && (
               <View style={styles.rating}>
@@ -160,46 +172,56 @@ export default function MovieScreen({ type, id }: Props) {
             {imdb?.metacritic && (
               <View style={styles.rating}>
                 <Text style={styles.ratingLabel}>Metacritic</Text>
-                <Text style={styles.ratingValue}>{imdb.metacritic}</Text>
+                <Text style={styles.ratingValue}>{imdb.metacritic.replace('/100', '')}</Text>
+                <Text style={styles.ratingSub}>de 100</Text>
               </View>
             )}
           </View>
 
           {trailer && (
-            <Pressable
-              style={styles.trailer}
-              onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${trailer.key}`)}
-            >
+            <Pressable style={styles.trailer} onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${trailer.key}`)}>
               <Image source={{ uri: `https://img.youtube.com/vi/${trailer.key}/hqdefault.jpg` }} style={styles.trailerImg} />
-              <View style={styles.play}>
-                <Text style={styles.playText}>▶  Assistir trailer</Text>
+              <LinearGradient colors={['rgba(15,31,61,0)', 'rgba(15,31,61,0.85)']} style={StyleSheet.absoluteFill} />
+              <View style={styles.trailerBottom}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.trailerTitle}>Assistir trailer</Text>
+                  <Text style={styles.trailerSub}>no YouTube</Text>
+                </View>
+                <View style={styles.playBtn}>
+                  <Feather name="play" size={18} color={colors.navy} />
+                </View>
               </View>
             </Pressable>
           )}
 
           <Text style={styles.section}>Onde assistir no Brasil</Text>
-          {groups.length === 0 ? (
-            <Text style={styles.muted}>
-              Não está disponível em nenhum serviço de streaming, aluguel ou compra no Brasil no momento.
-            </Text>
-          ) : (
-            groups.map((g) => (
-              <View key={g.key} style={{ marginBottom: 14 }}>
-                <Text style={styles.groupLabel}>{g.label}</Text>
-                <View style={styles.providers}>
-                  {g.items.map((p: Provider) => (
-                    <Pressable key={p.provider_id} style={styles.provider} onPress={openWhere}>
-                      <Image source={{ uri: `${IMG}/w92${p.logo_path}` }} style={styles.providerLogo} />
-                      <Text style={styles.providerName} numberOfLines={2}>
-                        {p.provider_name}
-                      </Text>
-                    </Pressable>
-                  ))}
+          <Card>
+            {groups.length === 0 ? (
+              <Text style={styles.muted}>
+                Não está disponível em nenhum serviço de streaming, aluguel ou compra no Brasil no momento.
+              </Text>
+            ) : (
+              groups.map((g, i) => (
+                <View key={g.key} style={i > 0 && { marginTop: 16 }}>
+                  <View style={styles.groupHead}>
+                    <Feather name={g.icon} size={14} color={colors.muted} />
+                    <Text style={styles.groupLabel}>{g.label}</Text>
+                  </View>
+                  <View style={styles.providers}>
+                    {g.items.map((p: Provider) => (
+                      <Pressable key={p.provider_id} style={styles.provider} onPress={openWhere}>
+                        <Image source={{ uri: `${IMG}/w92${p.logo_path}` }} style={styles.providerLogo} />
+                        <Text style={styles.providerName} numberOfLines={2}>
+                          {p.provider_name}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))
-          )}
-          <Text style={styles.credit}>Dados de streaming fornecidos pela JustWatch.</Text>
+              ))
+            )}
+            <Text style={styles.justwatch}>Dados de streaming fornecidos pela JustWatch.</Text>
+          </Card>
 
           {!!movie.overview && (
             <>
@@ -211,14 +233,19 @@ export default function MovieScreen({ type, id }: Props) {
           {movie.cast.length > 0 && (
             <>
               <Text style={styles.section}>Elenco</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ flexGrow: 0, marginHorizontal: -20 }}
+                contentContainerStyle={{ gap: 14, paddingHorizontal: 20, paddingBottom: 8 }}
+              >
                 {movie.cast.map((c) => (
                   <View key={`${c.id}-${c.character}`} style={styles.castCard}>
                     {c.profile_path ? (
                       <Image source={{ uri: `${IMG}/w185${c.profile_path}` }} style={styles.castImg} />
                     ) : (
                       <View style={[styles.castImg, styles.castNoImg]}>
-                        <Text style={{ color: colors.muted, fontSize: 28 }}>{c.name.charAt(0)}</Text>
+                        <Feather name="user" size={26} color="#9fb0cc" />
                       </View>
                     )}
                     <Text style={styles.castName} numberOfLines={2}>
@@ -233,6 +260,17 @@ export default function MovieScreen({ type, id }: Props) {
                 ))}
               </ScrollView>
             </>
+          )}
+
+          {backendReady && (
+            <View style={{ marginTop: 24 }}>
+              <CtaButton
+                title={user ? 'Salvar em uma lista' : 'Entre para salvar em listas'}
+                subtitle={user ? 'Particular ou pública, você escolhe' : 'Crie sua conta grátis'}
+                icon={user ? 'bookmark' : 'arrow-right'}
+                onPress={onAddToList}
+              />
+            </View>
           )}
 
           {backendReady && <Comments type={type} id={id} />}
@@ -311,7 +349,7 @@ function Comments({ type, id }: Props) {
       )}
       {!!error && <Text style={styles.error}>{error}</Text>}
       {comments === null ? (
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.navy} />
       ) : comments.length === 0 ? (
         <Text style={styles.muted}>Ninguém comentou ainda. Seja o primeiro!</Text>
       ) : (
@@ -401,7 +439,7 @@ function AddToListModal({ movie, onClose }: { movie: MovieDetails; onClose: () =
           <Text style={styles.sheetTitle}>Salvar “{movie.title}”</Text>
           <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 8 }}>
             {lists === null ? (
-              <ActivityIndicator color={colors.accent} />
+              <ActivityIndicator color={colors.navy} />
             ) : lists.length === 0 ? (
               <Text style={styles.muted}>Você ainda não tem listas. Crie a primeira abaixo.</Text>
             ) : (
@@ -411,7 +449,7 @@ function AddToListModal({ movie, onClose }: { movie: MovieDetails; onClose: () =
                   <Pressable key={l.id} onPress={() => toggle(l)} style={styles.listRow} disabled={busy !== null}>
                     <View style={[styles.check, checked && styles.checkOn]}>
                       {busy === l.id ? (
-                        <ActivityIndicator size="small" color="#111" />
+                        <ActivityIndicator size="small" color="#fff" />
                       ) : (
                         checked && <Text style={styles.checkMark}>✓</Text>
                       )}
@@ -443,120 +481,148 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
   error: { color: colors.red, fontSize: 14 },
-  backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,15,19,0.35)' },
-  back: {
+  heroButtons: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    top: 14,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-  backText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  body: { paddingHorizontal: 16 },
-  titleRow: { flexDirection: 'row', gap: 14, marginTop: -50, alignItems: 'flex-end' },
-  poster: { width: 110, height: 165, borderRadius: 10, borderWidth: 2, borderColor: colors.bg },
-  kind: { color: colors.accent, fontSize: 12, fontWeight: '800', marginBottom: 2 },
-  title: { color: colors.text, fontSize: 24, fontWeight: '800', lineHeight: 28 },
-  original: { color: colors.muted, fontSize: 14, fontStyle: 'italic', marginTop: 2 },
-  meta: { color: colors.muted, fontSize: 13, marginTop: 4 },
-  ratings: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
+  sheet0: {
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    marginTop: -32,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  },
+  titleRow: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700', lineHeight: 31, letterSpacing: -0.3 },
+  original: { color: colors.muted, fontSize: 15, marginTop: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  metaStrong: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  meta: { color: colors.muted, fontSize: 14 },
+  genres: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  genre: { backgroundColor: colors.soft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  genreText: { color: colors.navy, fontSize: 13, fontWeight: '600' },
+  credit: { color: colors.muted, fontSize: 14, marginTop: 12 },
+  ratings: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 },
   rating: {
     backgroundColor: colors.card,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: 96,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minWidth: 100,
+    flexGrow: 1,
+    ...shadow,
   },
-  imdb: { borderColor: colors.accent },
+  ratingImdb: { backgroundColor: colors.navy },
   imdbLogo: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.imdb,
     color: '#000',
     fontWeight: '900',
     fontSize: 12,
-    paddingHorizontal: 5,
-    borderRadius: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   ratingLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  ratingValue: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 4 },
+  ratingValue: { color: colors.text, fontSize: 24, fontWeight: '700', marginTop: 6 },
   ratingSub: { color: colors.muted, fontSize: 11 },
-  trailer: { marginTop: 20, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.card },
+  trailer: { marginTop: 22, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.navy, ...shadow },
   trailerImg: { width: '100%', aspectRatio: 16 / 9 },
-  play: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
-  playText: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: '800',
-    backgroundColor: colors.red,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    overflow: 'hidden',
+  trailerBottom: {
+    position: 'absolute',
+    left: 18,
+    right: 14,
+    bottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  section: { color: colors.text, fontSize: 19, fontWeight: '800', marginTop: 26, marginBottom: 10 },
-  groupLabel: { color: colors.muted, fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  providers: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  trailerTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  trailerSub: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
+  playBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: { color: colors.text, fontSize: 19, fontWeight: '700', marginTop: 28, marginBottom: 12, letterSpacing: -0.2 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  groupLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  providers: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   provider: { width: 72, alignItems: 'center' },
-  providerLogo: { width: 52, height: 52, borderRadius: 12 },
-  providerName: { color: colors.text, fontSize: 11, textAlign: 'center', marginTop: 4 },
-  credit: { color: colors.muted, fontSize: 11, marginTop: 2 },
+  providerLogo: { width: 56, height: 56, borderRadius: 16 },
+  providerName: { color: colors.text, fontSize: 11, textAlign: 'center', marginTop: 6 },
+  justwatch: { color: colors.muted, fontSize: 11, marginTop: 14 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  overview: { color: colors.text, fontSize: 15, lineHeight: 22 },
-  castCard: { width: 96 },
-  castImg: { width: 96, height: 132, borderRadius: 10, backgroundColor: colors.card },
+  overview: { color: colors.text, fontSize: 15, lineHeight: 23 },
+  castCard: { width: 100 },
+  castImg: { width: 100, height: 128, borderRadius: radius.md, backgroundColor: colors.soft },
   castNoImg: { alignItems: 'center', justifyContent: 'center' },
-  castName: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
+  castName: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 8 },
   castChar: { color: colors.muted, fontSize: 12 },
   loginHint: {
     backgroundColor: colors.card,
-    borderRadius: 10,
-    padding: 14,
+    borderRadius: radius.md,
+    padding: 16,
     marginBottom: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...shadow,
   },
-  loginHintText: { color: colors.accent, fontWeight: '700' },
-  comment: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 12 },
-  commentHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  commentUser: { color: colors.text, fontWeight: '800' },
+  loginHintText: { color: colors.navy, fontWeight: '700' },
+  comment: {
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    padding: 14,
+    marginBottom: 10,
+    ...shadow,
+  },
+  commentHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  commentUser: { color: colors.navy, fontWeight: '700' },
   commentTime: { color: colors.muted, fontSize: 12 },
   commentDelete: { color: colors.red, fontSize: 12, fontWeight: '700' },
   commentBody: { color: colors.text, fontSize: 15, lineHeight: 21 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 16 },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15,31,61,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
   sheet: {
     width: '100%',
     maxWidth: 480,
     backgroundColor: colors.bg,
-    borderRadius: 16,
-    padding: 18,
+    borderRadius: radius.lg,
+    padding: 20,
     gap: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    boxShadow: '0px 20px 50px rgba(15, 31, 61, 0.3)',
   },
-  sheetTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginBottom: 8 },
+  sheetTitle: { color: colors.text, fontSize: 19, fontWeight: '700', marginBottom: 8 },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: colors.card,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: radius.md,
+    padding: 14,
+    ...shadow,
   },
   check: {
     width: 26,
     height: 26,
-    borderRadius: 7,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: '#c9d2e0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  checkMark: { color: '#111', fontWeight: '900' },
+  checkOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  checkMark: { color: '#fff', fontWeight: '900' },
   listName: { color: colors.text, fontWeight: '700', fontSize: 15 },
 });

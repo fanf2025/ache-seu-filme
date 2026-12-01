@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getKeys, saveKeys } from '../keys';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 
 type Props = { onDone: () => void; canGoBack: boolean };
 
@@ -72,7 +72,7 @@ export default function SettingsScreen({ onDone, canGoBack }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 8 },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 8 },
   text: { color: colors.muted, fontSize: 15, lineHeight: 21 },
   label: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 22, marginBottom: 8 },
   input: {
@@ -82,13 +82,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...shadow,
   },
-  link: { color: colors.accent, marginTop: 8, fontSize: 13 },
+  link: { color: colors.navy2, fontWeight: '600', marginTop: 8, fontSize: 13 },
   row: { flexDirection: 'row', gap: 12, marginTop: 28 },
-  button: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 22, paddingVertical: 12 },
+  button: { backgroundColor: colors.navy, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 },
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  buttonText: { color: '#111', fontWeight: '800', fontSize: 15 },
+  buttonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   footer: { color: colors.muted, fontSize: 12, marginTop: 36, lineHeight: 17 },
 });

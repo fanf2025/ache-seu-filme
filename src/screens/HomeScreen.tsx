@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,22 +25,24 @@ import {
   SortMode,
   trending,
 } from '../api';
+import { useAuth } from '../auth';
 import MovieCard from '../components/MovieCard';
-import { Segmented } from '../components/ui';
+import { Button, RoundButton, Segmented } from '../components/ui';
 import { useNav } from '../nav';
-import { colors } from '../theme';
+import { colors, radius, shadow } from '../theme';
 
 export function useGrid() {
   const { width } = useWindowDimensions();
-  const contentWidth = Math.min(width, 900);
-  const columns = contentWidth >= 700 ? 5 : contentWidth >= 500 ? 4 : 3;
-  const gap = 12;
-  const cardWidth = Math.floor((contentWidth - 32 - gap * (columns - 1)) / columns);
+  const contentWidth = Math.min(width, 1100);
+  const columns = contentWidth < 520 ? 2 : contentWidth < 780 ? 3 : contentWidth < 1000 ? 4 : 5;
+  const gap = 14;
+  const cardWidth = Math.floor((contentWidth - 40 - gap * (columns - 1)) / columns);
   return { contentWidth, columns, gap, cardWidth };
 }
 
 export default function HomeScreen() {
   const nav = useNav();
+  const { user } = useAuth();
   const { contentWidth, columns, gap, cardWidth } = useGrid();
 
   const [type, setType] = useState<MediaType>('movie');
@@ -112,31 +115,43 @@ export default function HomeScreen() {
       ? `${noun} ${sort === 'new' ? 'que chegaram' : 'em alta'} no ${current.name}`
       : `${noun} em alta nesta semana`;
 
-  return (
-    <View style={styles.container}>
-      <View style={[styles.inner, { width: contentWidth }]}>
-        <View style={styles.header}>
-          <Text style={styles.logo}>
-            Ache seu <Text style={{ color: colors.accent }}>Filme</Text>
-          </Text>
-          <Pressable onPress={() => nav.push({ name: 'settings' })} hitSlop={12} accessibilityLabel="Configurar chaves">
-            <Text style={styles.gear}>⚙︎</Text>
-          </Pressable>
-        </View>
+  const header = (
+    <View>
+      <View style={styles.hero}>
+        <View style={[styles.heroInner, { width: contentWidth }]}>
+          <View style={styles.heroTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.hello}>{user ? `Olá, @${user.username}` : 'Olá!'}</Text>
+              <Text style={styles.heroTitle}>
+                Ache o filme{'\n'}
+                <Text style={{ color: '#9db8e8' }}>e onde assistir</Text>
+              </Text>
+            </View>
+            <RoundButton icon="settings" dark label="Configurações" onPress={() => nav.push({ name: 'settings' })} />
+          </View>
 
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={type === 'movie' ? 'Buscar qualquer filme…' : 'Buscar qualquer série…'}
-          placeholderTextColor={colors.muted}
-          style={styles.search}
-          returnKeyType="search"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-        />
+          <View style={styles.searchRow}>
+            <View style={styles.search}>
+              <Feather name="search" size={18} color={colors.muted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={type === 'movie' ? 'Buscar qualquer filme…' : 'Buscar qualquer série…'}
+                placeholderTextColor={colors.muted}
+                style={styles.searchInput}
+                returnKeyType="search"
+                autoCorrect={false}
+              />
+              {!!query && (
+                <Pressable onPress={() => setQuery('')} hitSlop={10}>
+                  <Feather name="x" size={18} color={colors.muted} />
+                </Pressable>
+              )}
+            </View>
+          </View>
 
-        <View style={{ marginTop: 12 }}>
           <Segmented
+            dark
             value={type}
             onChange={setType}
             options={[
@@ -145,17 +160,20 @@ export default function HomeScreen() {
             ]}
           />
         </View>
+      </View>
 
+      <View style={[styles.body, { width: contentWidth }]}>
         {!debounced && (
           <>
             <Text style={styles.label}>O que está passando no streaming</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={{ flexGrow: 0, flexShrink: 0 }}
+              style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: -20 }}
               contentContainerStyle={styles.chips}
             >
               <Pressable onPress={() => setService(null)} style={[styles.chip, !current && styles.chipActive]}>
+                <Feather name="trending-up" size={16} color={!current ? '#fff' : colors.navy} />
                 <Text style={[styles.chipText, !current && styles.chipTextActive]}>Em alta</Text>
               </Pressable>
               {services.map((s) => {
@@ -173,7 +191,7 @@ export default function HomeScreen() {
               })}
             </ScrollView>
             {current && (
-              <View style={{ marginBottom: 4 }}>
+              <View style={{ marginBottom: 6 }}>
                 <Segmented
                   value={sort}
                   onChange={setSort}
@@ -186,86 +204,90 @@ export default function HomeScreen() {
             )}
           </>
         )}
-
         <Text style={styles.heading}>{heading}</Text>
-
-        {error ? (
-          <View style={styles.center}>
+        {!!error && (
+          <View style={styles.errorBox}>
             <Text style={styles.error}>{error}</Text>
-            <Pressable onPress={() => nav.push({ name: 'settings' })} style={styles.button}>
-              <Text style={styles.buttonText}>Configurar chaves</Text>
-            </Pressable>
+            <Button title="Configurar chaves" onPress={() => nav.push({ name: 'settings' })} />
           </View>
-        ) : (
-          <FlatList
-            key={columns}
-            data={items}
-            numColumns={columns}
-            keyExtractor={(m) => `${m.media_type}-${m.id}`}
-            columnWrapperStyle={{ gap }}
-            contentContainerStyle={{ gap: 18, paddingBottom: 40 }}
-            renderItem={({ item }) => (
-              <MovieCard
-                movie={item}
-                width={cardWidth}
-                onPress={() => nav.push({ name: 'movie', type: item.media_type, id: item.id })}
-              />
-            )}
-            onEndReachedThreshold={0.6}
-            onEndReached={() => {
-              if (!loading && page < totalPages) load(page + 1);
-            }}
-            ListEmptyComponent={
-              loading ? undefined : (
-                <Text style={styles.empty}>{debounced ? 'Nada encontrado com esse nome.' : 'Nada por aqui ainda.'}</Text>
-              )
-            }
-            ListFooterComponent={loading ? <ActivityIndicator color={colors.accent} style={{ margin: 24 }} /> : undefined}
-            keyboardShouldPersistTaps="handled"
-          />
         )}
       </View>
     </View>
   );
+
+  return (
+    <FlatList
+      style={styles.container}
+      key={columns}
+      data={error ? [] : items}
+      numColumns={columns}
+      keyExtractor={(m) => `${m.media_type}-${m.id}`}
+      ListHeaderComponent={header}
+      columnWrapperStyle={{ gap, width: contentWidth, alignSelf: 'center', paddingHorizontal: 20 }}
+      contentContainerStyle={{ gap, paddingBottom: 120 }}
+      renderItem={({ item }) => (
+        <MovieCard movie={item} width={cardWidth} onPress={() => nav.push({ name: 'movie', type: item.media_type, id: item.id })} />
+      )}
+      onEndReachedThreshold={0.6}
+      onEndReached={() => {
+        if (!loading && !error && page < totalPages) load(page + 1);
+      }}
+      ListEmptyComponent={
+        loading || error ? undefined : (
+          <Text style={styles.empty}>{debounced ? 'Nada encontrado com esse nome.' : 'Nada por aqui ainda.'}</Text>
+        )
+      }
+      ListFooterComponent={loading ? <ActivityIndicator color={colors.navy} style={{ margin: 24 }} /> : undefined}
+      keyboardShouldPersistTaps="handled"
+    />
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, alignItems: 'center' },
-  inner: { flex: 1, paddingHorizontal: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  logo: { color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  gear: { color: colors.muted, fontSize: 24 },
-  search: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+  container: { flex: 1, backgroundColor: colors.bg },
+  hero: {
+    backgroundColor: colors.navy,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    alignItems: 'center',
+    paddingTop: 14,
+    paddingBottom: 22,
   },
-  label: { color: colors.muted, fontSize: 13, fontWeight: '700', marginTop: 14 },
-  chips: { gap: 8, paddingVertical: 10 },
-  chip: {
-    height: 38,
+  heroInner: { paddingHorizontal: 20, gap: 16 },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  hello: { color: 'rgba(255,255,255,0.65)', fontSize: 14, marginBottom: 4 },
+  heroTitle: { color: '#fff', fontSize: 28, fontWeight: '700', lineHeight: 33, letterSpacing: -0.3 },
+  searchRow: { flexDirection: 'row', gap: 10 },
+  search: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.card,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: 10,
+    backgroundColor: '#fff',
+    borderRadius: radius.pill,
+    paddingHorizontal: 18,
+    height: 50,
   },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipLogo: { width: 22, height: 22, borderRadius: 5 },
-  chipText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  chipTextActive: { color: '#111' },
-  heading: { color: colors.text, fontSize: 18, fontWeight: '700', marginVertical: 10 },
-  center: { alignItems: 'center', padding: 24, gap: 16 },
+  searchInput: { flex: 1, color: colors.text, fontSize: 16, height: 50, outlineStyle: 'none' } as any,
+  body: { alignSelf: 'center', paddingHorizontal: 20, paddingTop: 18 },
+  label: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  chips: { gap: 10, paddingVertical: 14, paddingHorizontal: 20 },
+  chip: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+    ...shadow,
+  },
+  chipActive: { backgroundColor: colors.navy },
+  chipLogo: { width: 24, height: 24, borderRadius: 7 },
+  chipText: { color: colors.navy, fontSize: 14, fontWeight: '700' },
+  chipTextActive: { color: '#fff' },
+  heading: { color: colors.text, fontSize: 20, fontWeight: '700', marginTop: 8, marginBottom: 14, letterSpacing: -0.2 },
+  errorBox: { alignItems: 'center', padding: 24, gap: 16 },
   error: { color: colors.red, textAlign: 'center', fontSize: 15 },
   empty: { color: colors.muted, textAlign: 'center', marginTop: 40 },
-  button: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 },
-  buttonText: { color: '#111', fontWeight: '700' },
 });

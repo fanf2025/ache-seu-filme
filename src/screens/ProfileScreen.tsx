@@ -4,7 +4,7 @@ import { useAuth } from '../auth';
 import { backendReady } from '../backend';
 import { Button, Field, Segmented } from '../components/ui';
 import { useNav } from '../nav';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 
 export default function ProfileScreen() {
   const nav = useNav();
@@ -114,8 +114,8 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, paddingBottom: 40, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginVertical: 8 },
+  content: { padding: 16, paddingBottom: 120, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700', marginVertical: 8 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   error: { color: colors.red, fontSize: 14 },
   card: {
@@ -123,10 +123,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     backgroundColor: colors.card,
-    borderRadius: 14,
+    borderRadius: 24,
     padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...shadow,
   },
   avatar: {
     width: 56,
@@ -136,7 +135,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: '#111', fontSize: 24, fontWeight: '900' },
-  name: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  avatarText: { color: '#fff', fontSize: 24, fontWeight: '700' },
+  name: { color: colors.text, fontSize: 20, fontWeight: '700' },
   footer: { color: colors.muted, fontSize: 12, marginTop: 24, lineHeight: 17 },
 });

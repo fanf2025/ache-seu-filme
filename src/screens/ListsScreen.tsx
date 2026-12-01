@@ -6,7 +6,7 @@ import ListCard from '../components/ListCard';
 import { Button, Field, Segmented, Toggle } from '../components/ui';
 import { useNav } from '../nav';
 import { createList, List, myLists, publicLists } from '../social';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 
 type Mode = 'mine' | 'community';
 
@@ -63,7 +63,7 @@ export default function ListsScreen({ active }: { active: boolean }) {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          tintColor={colors.accent}
+          tintColor={colors.navy}
           onRefresh={async () => {
             setRefreshing(true);
             await load();
@@ -113,7 +113,7 @@ export default function ListsScreen({ active }: { active: boolean }) {
           {!!error && <Text style={styles.error}>{error}</Text>}
 
           {lists === null ? (
-            <ActivityIndicator color={colors.accent} style={{ marginTop: 30 }} />
+            <ActivityIndicator color={colors.navy} style={{ marginTop: 30 }} />
           ) : lists.length === 0 ? (
             (mode === 'community' || user) && (
               <Text style={[styles.muted, { marginTop: 20 }]}>
@@ -142,18 +142,17 @@ export default function ListsScreen({ active }: { active: boolean }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, paddingBottom: 40, width: '100%', maxWidth: 700, alignSelf: 'center' },
-  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginVertical: 8 },
+  content: { padding: 16, paddingBottom: 120, width: '100%', maxWidth: 700, alignSelf: 'center' },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700', marginVertical: 8 },
   box: {
     backgroundColor: colors.card,
-    borderRadius: 14,
+    borderRadius: 24,
     padding: 14,
     gap: 10,
     marginTop: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...shadow,
   },
-  label: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  label: { color: colors.text, fontWeight: '700', fontSize: 15 },
   text: { color: colors.text, fontSize: 15 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   error: { color: colors.red, marginTop: 12 },
