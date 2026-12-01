@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/auth';
+import { backendReady } from './src/backend';
 import { getKeys, loadKeys } from './src/keys';
 import { Nav, NavContext, Route, Tab } from './src/nav';
 import HomeScreen from './src/screens/HomeScreen';
@@ -52,7 +53,7 @@ function Main() {
       if (listId) {
         setTab('lists');
         setStacks((s) => ({ ...s, lists: [{ name: 'root' }, { name: 'list', id: listId }] }));
-      } else if (!getKeys().tmdb) {
+      } else if (!getKeys().tmdb && !backendReady) {
         setStacks((s) => ({ ...s, home: [{ name: 'root' }, { name: 'settings' }] }));
       }
       setReady(true);

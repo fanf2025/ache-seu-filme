@@ -26,9 +26,6 @@
       "backgroundColor": "#0e0f13",
       "output": "single"
     },
-    "backgroundColor": "#0e0f13",
-    "experiments": {
-      "baseUrl": "/ache-seu-filme"
-    }
+    "backgroundColor": "#0e0f13"
   }
 }

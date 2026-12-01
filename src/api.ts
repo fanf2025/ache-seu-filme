@@ -1,3 +1,4 @@
+import { API_URL, backendReady } from './backend';
 import { getKeys } from './keys';
 
 export const REGION = 'BR';
@@ -62,15 +63,21 @@ export class MissingKeyError extends Error {
 
 async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const key = getKeys().tmdb;
-  if (!key) throw new MissingKeyError();
-  // Aceita "API Key" (v3) ou "API Read Access Token" (v4, começa com eyJ).
-  const isBearer = key.startsWith('eyJ');
   const qs = new URLSearchParams({ language: LANG });
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v));
-  if (!isBearer) qs.set('api_key', key);
-  const res = await fetch(`${TMDB}${path}?${qs.toString()}`, {
-    headers: isBearer ? { Authorization: `Bearer ${key}`, accept: 'application/json' } : { accept: 'application/json' },
-  });
+  let res: Response;
+  if (!key) {
+    // Sem chave no aparelho: usa a ponte do servidor, que guarda a chave.
+    if (!backendReady) throw new MissingKeyError();
+    res = await fetch(`${API_URL}/tmdb${path}?${qs.toString()}`);
+  } else {
+    // Aceita "API Key" (v3) ou "API Read Access Token" (v4, começa com eyJ).
+    const isBearer = key.startsWith('eyJ');
+    if (!isBearer) qs.set('api_key', key);
+    res = await fetch(`${TMDB}${path}?${qs.toString()}`, {
+      headers: isBearer ? { Authorization: `Bearer ${key}`, accept: 'application/json' } : { accept: 'application/json' },
+    });
+  }
   if (res.status === 401) throw new Error('A chave da TMDB foi recusada. Confira em Configurar chaves.');
   if (!res.ok) throw new Error(`Erro ${res.status} ao falar com a TMDB`);
   return res.json() as Promise<T>;
@@ -234,9 +241,13 @@ export function pickTrailer(videos: Video[] = []): Video | undefined {
 // Nota do IMDb vem da OMDb (a TMDB só tem o código do IMDb).
 export async function imdbInfo(imdbId: string): Promise<ImdbInfo | null> {
   const key = getKeys().omdb;
-  if (!key || !imdbId) return null;
+  if (!imdbId || (!key && !backendReady)) return null;
   try {
-    const res = await fetch(`https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(key)}`);
+    const res = await fetch(
+      key
+        ? `https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(key)}`
+        : `${API_URL}/omdb?i=${encodeURIComponent(imdbId)}`,
+    );
     const data = await res.json();
     if (data.Response === 'False') return null;
     const from = (src: string) => data.Ratings?.find((r: { Source: string }) => r.Source === src)?.Value;

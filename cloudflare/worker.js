@@ -8,9 +8,13 @@ export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
     try {
+      const url = new URL(request.url);
+      const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+      // Quando o Worker também serve o site, tudo fora de /api é o app.
+      if (env.ASSETS && !isApi) return env.ASSETS.fetch(request);
       if (!env.DB) return json({ error: 'Ligação com o banco (DB) não configurada no Worker.' }, 500);
       await ensureSchema(env);
-      return await route(request, env);
+      return await route(request, env, isApi ? url.pathname.slice(4) || '/' : url.pathname);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);
@@ -30,6 +34,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS lists_public_idx ON lists (is_public, created_at)',
   "CREATE TABLE IF NOT EXISTS list_items (list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE, media_type TEXT NOT NULL CHECK (media_type IN ('movie','tv')), tmdb_id INTEGER NOT NULL, title TEXT NOT NULL, poster_path TEXT, release_date TEXT, added_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (list_id, media_type, tmdb_id))",
   'CREATE INDEX IF NOT EXISTS list_items_media_idx ON list_items (media_type, tmdb_id)',
+  'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -184,15 +189,64 @@ async function ownList(env, listId, user) {
   return l;
 }
 
+// ---------- Ponte TMDB / OMDb ----------
+
+async function setting(env, key) {
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
+  return row?.value || '';
+}
+
+async function proxy(request, env, url, parts) {
+  const cache = caches.default;
+  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+
+  let target;
+  let headers = { accept: 'application/json' };
+  if (parts[0] === 'tmdb') {
+    const key = env.TMDB_API_KEY || (await setting(env, 'tmdb_api_key'));
+    if (!key) throw new HttpError(503, 'Chave da TMDB não configurada no servidor.');
+    const sub = parts.slice(1).map(encodeURIComponent).join('/');
+    if (!/^[a-z0-9/_-]+$/i.test(sub)) throw new HttpError(400, 'Endereço inválido.');
+    const qs = new URLSearchParams(url.searchParams);
+    qs.delete('api_key');
+    if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+    else qs.set('api_key', key);
+    target = `https://api.themoviedb.org/3/${sub}?${qs}`;
+  } else {
+    const key = env.OMDB_API_KEY || (await setting(env, 'omdb_api_key'));
+    if (!key) throw new HttpError(503, 'Chave da OMDb não configurada no servidor.');
+    const id = url.searchParams.get('i') || '';
+    if (!/^tt\d+$/.test(id)) throw new HttpError(400, 'Código do IMDb inválido.');
+    target = `https://www.omdbapi.com/?i=${id}&apikey=${encodeURIComponent(key)}`;
+  }
+
+  const upstream = await fetch(target, { headers });
+  const res = new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': upstream.ok ? 'public, max-age=3600' : 'no-store',
+      ...cors(),
+    },
+  });
+  if (upstream.ok) await cache.put(cacheKey, res.clone());
+  return res;
+}
+
 // ---------- Rotas ----------
 
-async function route(request, env) {
+async function route(request, env, rawPath) {
   const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const path = rawPath.replace(/\/+$/, '') || '/';
   const m = request.method;
   const parts = path.split('/').filter(Boolean);
 
   if (path === '/') return json({ ok: true, app: 'Ache seu Filme' });
+
+  // Ponte para a TMDB e a OMDb: as chaves ficam só no servidor.
+  if (m === 'GET' && (parts[0] === 'tmdb' || path === '/omdb')) return proxy(request, env, url, parts);
 
   // Cadastro
   if (m === 'POST' && path === '/auth/signup') {

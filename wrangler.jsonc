@@ -1,0 +1,23 @@
+{
+  // Site + servidor do Ache seu Filme num único Cloudflare Worker.
+  // O site já vem pronto na pasta web-dist (gerada com "npx expo export -p web").
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ache-seu-filme",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./web-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/api"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ache-seu-filme",
+      "database_id": "1e212561-0785-4765-a278-e22c0e2ef6cd"
+    }
+  ]
+}
