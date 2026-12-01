@@ -9,6 +9,7 @@ type AuthState = {
   signIn: (login: string, password: string) => Promise<void>;
   signUp: (email: string, username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 };
 
 const Ctx = createContext<AuthState | null>(null);
@@ -56,6 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       await setToken(r.token);
       setUser(r.user);
+    },
+    async deleteAccount(password) {
+      await api('/me/delete', { method: 'POST', body: { password } });
+      await setToken(null);
+      setUser(null);
     },
     async signOut() {
       await api('/auth/logout', { method: 'POST' }).catch(() => undefined);

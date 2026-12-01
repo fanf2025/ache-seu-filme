@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth';
 import { backendReady } from '../backend';
 import { Button, Field, Segmented } from '../components/ui';
@@ -8,7 +8,30 @@ import { colors, shadow } from '../theme';
 
 export default function ProfileScreen({ askedLogin }: { askedLogin?: boolean }) {
   const nav = useNav();
-  const { user, signIn, signUp, signOut } = useAuth();
+  const { user, signIn, signUp, signOut, deleteAccount } = useAuth();
+  const [deleting, setDeleting] = useState(false);
+  const [delPassword, setDelPassword] = useState('');
+  const [delError, setDelError] = useState<string | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  const confirmDelete = async () => {
+    setDelBusy(true);
+    setDelError(null);
+    try {
+      await deleteAccount(delPassword);
+      setDeleting(false);
+      setDelPassword('');
+    } catch (e) {
+      setDelError((e as Error).message);
+    } finally {
+      setDelBusy(false);
+    }
+  };
+
+  const openPage = (path: string) => {
+    const base = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://ache-seu-filme.facoelho765.workers.dev';
+    Linking.openURL(`${base}${path}`);
+  };
   const [mode, setMode] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -49,6 +72,32 @@ export default function ProfileScreen({ askedLogin }: { askedLogin?: boolean }) 
           </View>
           <Button title="Minhas listas" onPress={() => nav.goTab('lists')} />
           <Button title="Sair da conta" kind="secondary" onPress={signOut} />
+          {deleting ? (
+            <View style={styles.danger}>
+              <Text style={styles.dangerTitle}>Apagar minha conta</Text>
+              <Text style={styles.muted}>
+                Isso apaga para sempre sua conta, seus comentários e todas as suas listas. Digite sua senha para confirmar.
+              </Text>
+              <Field value={delPassword} onChangeText={setDelPassword} placeholder="Sua senha" secureTextEntry autoComplete="current-password" />
+              {!!delError && <Text style={styles.error}>{delError}</Text>}
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                <Button title="Apagar para sempre" kind="danger" onPress={confirmDelete} loading={delBusy} disabled={!delPassword} />
+                <Button
+                  title="Cancelar"
+                  kind="secondary"
+                  onPress={() => {
+                    setDeleting(false);
+                    setDelPassword('');
+                    setDelError(null);
+                  }}
+                />
+              </View>
+            </View>
+          ) : (
+            <Pressable onPress={() => setDeleting(true)} style={{ alignSelf: 'center', padding: 8 }}>
+              <Text style={styles.deleteLink}>Apagar minha conta</Text>
+            </Pressable>
+          )}
         </View>
       ) : (
         <View style={{ gap: 12 }}>
@@ -125,6 +174,9 @@ export default function ProfileScreen({ askedLogin }: { askedLogin?: boolean }) 
         Este app usa a API da TMDB, mas não é endossado nem certificado pela TMDB. Dados de onde assistir fornecidos pela
         JustWatch.
       </Text>
+      <Pressable onPress={() => openPage('/privacidade')} style={{ marginTop: 8 }}>
+        <Text style={styles.link}>Política de privacidade</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -156,5 +208,9 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 20, fontWeight: '700' },
   footer: { color: colors.muted, fontSize: 12, marginTop: 24, lineHeight: 17 },
   notice: { backgroundColor: colors.soft, borderRadius: 18, padding: 14, gap: 4 },
+  danger: { backgroundColor: colors.card, borderRadius: 24, padding: 16, gap: 10, borderWidth: 1, borderColor: '#f3c9c9' },
+  dangerTitle: { color: colors.red, fontSize: 16, fontWeight: '700' },
+  deleteLink: { color: colors.red, fontSize: 14, fontWeight: '600' },
+  link: { color: colors.navy2, fontSize: 13, fontWeight: '600' },
   noticeTitle: { color: colors.navy, fontSize: 16, fontWeight: '700' },
 });

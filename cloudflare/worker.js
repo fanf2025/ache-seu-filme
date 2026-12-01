@@ -10,6 +10,11 @@ export default {
     try {
       const url = new URL(request.url);
       const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+      // Vínculo com o app Android (Trusted Web Activity).
+      if (url.pathname === '/.well-known/assetlinks.json' && env.DB) {
+        await ensureSchema(env);
+        return assetLinks(env);
+      }
       // Quando o Worker também serve o site, tudo fora de /api é o app.
       if (env.ASSETS && !isApi) return env.ASSETS.fetch(request);
       if (!env.DB) return json({ error: 'Ligação com o banco (DB) não configurada no Worker.' }, 500);
@@ -206,6 +211,28 @@ async function ownList(env, listId, user) {
   return l;
 }
 
+// ---------- App Android ----------
+
+async function assetLinks(env) {
+  const pkg = await setting(env, 'android_package');
+  const prints = (await setting(env, 'android_sha256'))
+    .split(/[\s,]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+  const body =
+    pkg && prints.length
+      ? [
+          {
+            relation: ['delegate_permission/common.handle_all_urls'],
+            target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: prints },
+          },
+        ]
+      : [];
+  return new Response(JSON.stringify(body, null, 2), {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
+  });
+}
+
 // ---------- Ponte TMDB / OMDb ----------
 
 async function setting(env, key) {
@@ -319,12 +346,35 @@ async function route(request, env, rawPath) {
     return json({ user: await publicUser(env, u) });
   }
 
+  // Apagar a própria conta (exigido pela Google Play). Pede a senha para confirmar.
+  if (m === 'POST' && path === '/me/delete') {
+    const u = await requireUser(request, env);
+    const b = await body(request);
+    const row = await env.DB.prepare('SELECT pass_hash, pass_salt FROM users WHERE id = ?').bind(u.id).first();
+    if (!row || !safeEqual(await hashPassword(String(b.password || ''), row.pass_salt), row.pass_hash)) {
+      throw new HttpError(401, 'Senha incorreta.');
+    }
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = ?)').bind(u.id),
+      env.DB.prepare('DELETE FROM lists WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM comments WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
+    ]);
+    return json({ ok: true });
+  }
+
   // Configurações (só administrador): chaves da TMDB e da OMDb
   if (path === '/admin/settings') {
     await requireAdmin(request, env);
     if (m === 'PUT') {
       const b = await body(request);
-      for (const [field, key] of [['tmdb', 'tmdb_api_key'], ['omdb', 'omdb_api_key']]) {
+      for (const [field, key] of [
+        ['tmdb', 'tmdb_api_key'],
+        ['omdb', 'omdb_api_key'],
+        ['android_package', 'android_package'],
+        ['android_sha256', 'android_sha256'],
+      ]) {
         const v = typeof b[field] === 'string' ? b[field].trim() : '';
         if (v) {
           if (v.length > 500) throw new HttpError(400, 'Chave longa demais.');
@@ -335,6 +385,8 @@ async function route(request, env, rawPath) {
     return json({
       tmdb: maskKey(env.TMDB_API_KEY || (await setting(env, 'tmdb_api_key'))),
       omdb: maskKey(env.OMDB_API_KEY || (await setting(env, 'omdb_api_key'))),
+      android_package: await setting(env, 'android_package'),
+      android_sha256: await setting(env, 'android_sha256'),
     });
   }
 

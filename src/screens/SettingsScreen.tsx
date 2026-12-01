@@ -6,7 +6,7 @@ import { Button, Field } from '../components/ui';
 import { colors, shadow } from '../theme';
 
 type Props = { onDone: () => void; canGoBack: boolean };
-type Saved = { tmdb: string; omdb: string };
+type Saved = { tmdb: string; omdb: string; android_package: string; android_sha256: string };
 
 // Só o administrador chega aqui. As chaves ficam guardadas no servidor,
 // nunca no aparelho de quem usa o app.
@@ -15,6 +15,8 @@ export default function SettingsScreen({ onDone, canGoBack }: Props) {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [tmdb, setTmdb] = useState('');
   const [omdb, setOmdb] = useState('');
+  const [pkg, setPkg] = useState('');
+  const [sha, setSha] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -22,7 +24,11 @@ export default function SettingsScreen({ onDone, canGoBack }: Props) {
   useEffect(() => {
     if (!user?.is_admin) return;
     api<Saved>('/admin/settings')
-      .then(setSaved)
+      .then((r) => {
+        setSaved(r);
+        setPkg(r.android_package || '');
+        setSha(r.android_sha256 || '');
+      })
       .catch((e) => setError((e as Error).message));
   }, [user?.is_admin]);
 
@@ -40,7 +46,7 @@ export default function SettingsScreen({ onDone, canGoBack }: Props) {
     setError(null);
     setNotice(null);
     try {
-      const r = await api<Saved>('/admin/settings', { method: 'PUT', body: { tmdb, omdb } });
+      const r = await api<Saved>('/admin/settings', { method: 'PUT', body: { tmdb, omdb, android_package: pkg, android_sha256: sha } });
       setSaved(r);
       setTmdb('');
       setOmdb('');
@@ -80,11 +86,28 @@ export default function SettingsScreen({ onDone, canGoBack }: Props) {
         </Pressable>
       </View>
 
+      <View style={styles.card}>
+        <Text style={styles.label}>App Android (Google Play)</Text>
+        <Text style={styles.current}>
+          Nome do pacote e impressão digital SHA-256 da chave de assinatura (aparece no Play Console, em Integridade do app ›
+          Assinatura do app). Isso liga o site ao app e tira a barra de endereço.
+        </Text>
+        <Field value={pkg} onChangeText={setPkg} placeholder="ex.: com.acheiseufilme.app" autoCapitalize="none" autoCorrect={false} />
+        <Field
+          value={sha}
+          onChangeText={setSha}
+          placeholder="AB:CD:12:... (pode colar mais de uma, separadas por vírgula)"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          multiline
+        />
+      </View>
+
       {!!error && <Text style={styles.error}>{error}</Text>}
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
 
       <View style={styles.row}>
-        <Button title="Salvar" onPress={save} loading={busy} disabled={!tmdb.trim() && !omdb.trim()} />
+        <Button title="Salvar" onPress={save} loading={busy} disabled={!tmdb.trim() && !omdb.trim() && pkg === (saved?.android_package ?? '') && sha === (saved?.android_sha256 ?? '')} />
         {canGoBack && <Button title="Voltar" kind="secondary" onPress={onDone} />}
       </View>
     </ScrollView>

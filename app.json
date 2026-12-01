@@ -5,13 +5,13 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0e0f13",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -21,11 +21,11 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "Achei seu Filme",
-      "shortName": "Ache seu Filme",
-      "themeColor": "#0e0f13",
-      "backgroundColor": "#0e0f13",
+      "shortName": "Achei seu Filme",
+      "themeColor": "#0f1f3d",
+      "backgroundColor": "#eef1f6",
       "output": "single"
     },
-    "backgroundColor": "#0e0f13"
+    "backgroundColor": "#eef1f6"
   }
 }

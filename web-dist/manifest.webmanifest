@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Achei seu Filme",
+  "short_name": "Achei seu Filme",
+  "description": "Ache qualquer filme ou série e veja onde assistir no Brasil, com nota do IMDb, elenco, trailer, comentários e listas.",
+  "lang": "pt-BR",
+  "start_url": "/?origem=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef1f6",
+  "theme_color": "#0f1f3d",
+  "categories": ["entertainment"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
