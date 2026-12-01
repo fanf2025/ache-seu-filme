@@ -1,73 +1,165 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { loadKeys } from './src/keys';
+import { AuthProvider } from './src/auth';
+import { getKeys, loadKeys } from './src/keys';
+import { Nav, NavContext, Route, Tab } from './src/nav';
 import HomeScreen from './src/screens/HomeScreen';
+import ListScreen from './src/screens/ListScreen';
+import ListsScreen from './src/screens/ListsScreen';
 import MovieScreen from './src/screens/MovieScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { colors } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'movie'; id: number } | { name: 'settings' };
+const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: 'home', label: 'Início', icon: '⌂' },
+  { key: 'lists', label: 'Listas', icon: '☰' },
+  { key: 'profile', label: 'Conta', icon: '◉' },
+];
+
+// Link compartilhado de lista: ...#lista-12
+function initialListFromUrl(): number | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  const m = window.location.hash.match(/^#lista-(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <Main />
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Main() {
   const [ready, setReady] = useState(false);
-  const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
+  const [tab, setTab] = useState<Tab>('home');
+  const [stacks, setStacks] = useState<Record<Tab, Route[]>>({
+    home: [{ name: 'root' }],
+    lists: [{ name: 'root' }],
+    profile: [{ name: 'root' }],
+  });
   const [homeKey, setHomeKey] = useState(0);
 
   useEffect(() => {
-    loadKeys().then((keys) => {
-      if (!keys.tmdb) setStack([{ name: 'settings' }]);
+    loadKeys().then(() => {
+      const listId = initialListFromUrl();
+      if (listId) {
+        setTab('lists');
+        setStacks((s) => ({ ...s, lists: [{ name: 'root' }, { name: 'list', id: listId }] }));
+      } else if (!getKeys().tmdb) {
+        setStacks((s) => ({ ...s, home: [{ name: 'root' }, { name: 'settings' }] }));
+      }
       setReady(true);
     });
   }, []);
 
-  const push = (r: Route) => setStack((s) => [...s, r]);
-  const pop = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
+  const nav: Nav = useMemo(
+    () => ({
+      push: (r) => setStacks((s) => ({ ...s, [tab]: [...s[tab], r] })),
+      pop: () => setStacks((s) => ({ ...s, [tab]: s[tab].length > 1 ? s[tab].slice(0, -1) : s[tab] })),
+      goTab: (t) => setTab(t),
+    }),
+    [tab],
+  );
 
-  // Botão "voltar" do Android.
+  const stack = stacks[tab];
+  const top = stack[stack.length - 1];
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (stack.length > 1) {
-        pop();
+        nav.pop();
+        return true;
+      }
+      if (tab !== 'home') {
+        setTab('home');
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [stack.length]);
+  }, [stack.length, tab, nav]);
 
-  const route = stack[stack.length - 1];
+  // Mantém o endereço do navegador em dia com a lista aberta.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const hash = top.name === 'list' ? `#lista-${top.id}` : '';
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${hash}`);
+    }
+  }, [top]);
+
+  const onTab = (t: Tab) => {
+    if (t === tab) setStacks((s) => ({ ...s, [t]: [{ name: 'root' }] }));
+    else setTab(t);
+  };
 
   return (
-    <SafeAreaProvider>
+    <NavContext.Provider value={nav}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'left', 'right']}>
         <StatusBar style="light" />
-        {!ready ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={colors.accent} />
+        <View style={{ flex: 1 }}>
+          {!ready ? (
+            <View style={styles.center}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : (
+            <>
+              {/* As telas principais ficam montadas para não perder a busca ao voltar. */}
+              <View style={[styles.fill, { display: tab === 'home' && top.name === 'root' ? 'flex' : 'none' }]}>
+                <HomeScreen key={homeKey} />
+              </View>
+              <View style={[styles.fill, { display: tab === 'lists' && top.name === 'root' ? 'flex' : 'none' }]}>
+                <ListsScreen active={tab === 'lists' && top.name === 'root'} />
+              </View>
+              <View style={[styles.fill, { display: tab === 'profile' && top.name === 'root' ? 'flex' : 'none' }]}>
+                <ProfileScreen />
+              </View>
+              {top.name === 'movie' && <MovieScreen key={`${tab}-${top.type}-${top.id}`} type={top.type} id={top.id} />}
+              {top.name === 'list' && <ListScreen key={`${tab}-list-${top.id}`} id={top.id} />}
+              {top.name === 'settings' && (
+                <SettingsScreen
+                  canGoBack
+                  onDone={() => {
+                    setHomeKey((k) => k + 1);
+                    nav.pop();
+                  }}
+                />
+              )}
+            </>
+          )}
+        </View>
+        <SafeAreaView edges={['bottom']} style={styles.tabBar}>
+          <View style={styles.tabRow}>
+            {TABS.map((t) => {
+              const active = t.key === tab;
+              return (
+                <Pressable key={t.key} onPress={() => onTab(t.key)} style={styles.tab} accessibilityRole="tab">
+                  <Text style={[styles.tabIcon, active && styles.tabActive]}>{t.icon}</Text>
+                  <Text style={[styles.tabLabel, active && styles.tabActive]}>{t.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-        ) : route.name === 'settings' ? (
-          <SettingsScreen
-            canGoBack={stack.length > 1}
-            onDone={() => {
-              setHomeKey((k) => k + 1); // recarrega a lista com a chave nova
-              setStack((s) => (s.length > 1 ? s.slice(0, -1) : [{ name: 'home' }]));
-            }}
-          />
-        ) : null}
-        {/* A tela inicial fica montada por baixo para não perder a busca ao voltar de um filme. */}
-        {ready && stack[0].name === 'home' && (
-          <View style={{ flex: 1, display: route.name === 'home' ? 'flex' : 'none' }}>
-            <HomeScreen
-              key={homeKey}
-              onOpenMovie={(id) => push({ name: 'movie', id })}
-              onOpenSettings={() => push({ name: 'settings' })}
-            />
-          </View>
-        )}
-        {route.name === 'movie' && <MovieScreen key={route.id} id={route.id} onBack={pop} />}
+        </SafeAreaView>
       </SafeAreaView>
-    </SafeAreaProvider>
+    </NavContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  fill: { flex: 1 },
+  tabBar: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
+  tabRow: { flexDirection: 'row', maxWidth: 600, width: '100%', alignSelf: 'center' },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 52 },
+  tabIcon: { color: colors.muted, fontSize: 20 },
+  tabLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
+  tabActive: { color: colors.accent },
+});

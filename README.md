@@ -78,3 +78,9 @@ A região está fixa no Brasil (`REGION = 'BR'` em `src/api.ts`).
 ---
 
 Este app usa a API da TMDB, mas não é endossado nem certificado pela TMDB. Dados de onde assistir fornecidos pela JustWatch.
+
+## Contas, comentários e listas (Cloudflare)
+
+O servidor fica em `cloudflare/worker.js` (um Cloudflare Worker) e usa um banco D1 chamado `ache-seu-filme`, com as tabelas de `cloudflare/schema.sql`. No Worker, a ligação com o banco precisa se chamar `DB`.
+
+O app encontra o servidor pela variável `EXPO_PUBLIC_API_URL` (o endereço `https://...workers.dev` do Worker).
