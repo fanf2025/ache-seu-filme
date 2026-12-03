@@ -46,3 +46,4 @@ yarn-error.*
 
 # fontes dos ícones no site pronto
 !web-dist/assets/node_modules/
+android-twa/android.keystore
